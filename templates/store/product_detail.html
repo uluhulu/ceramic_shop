@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="product-detail">
+    <h1>{{ product.name }}</h1>
+    
+    <div class="image-section">
+        {% if product.image %}
+            <img src="{{ product.image_url }}" alt="{{ product.name }}" style="max-width: 400px;">
+        {% endif %}
+    </div>
+
+    <div class="info-section">
+        <p><strong>Цена:</strong> {{ product.price }} руб.</p>
+        
+        <p><strong>Состав:</strong></p>
+        <ul>
+            {% for item in product.productglazerecipe_set.all %}
+                <li>{{ item.glaze.color_name }} — {{ item.layers }} слоя</li>
+            {% endfor %}
+        </ul>
+
+        <div class="documents-section" style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 10px;">
+            <h3>Документация:</h3>
+            {% if product.manual %}
+                <p>
+                    📄 <a href="{{ product.manual.url }}" target="_blank" download>
+                        Скачать инструкцию по уходу (.pdf)
+                    </a>
+                </p>
+            {% else %}
+                <p>Документация в электронном виде отсутствует.</p>
+            {% endif %}
+        </div>
+        {% if product.external_link %}
+    <div class="external-info" style="margin-top: 15px;">
+        <p>
+            🔗 <a href="{{ product.external_link }}" target="_blank" rel="noopener">
+                Посмотреть подробный обзор товара
+            </a>
+        </p>
+    </div>
+{% endif %}
+    </div>
+
+    <hr>
+    <a href="{% url 'catalog' %}">Назад в каталог</a>
+</div>
+{% endblock %}

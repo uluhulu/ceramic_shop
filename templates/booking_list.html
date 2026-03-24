@@ -1,0 +1,19 @@
+<a href="{% url 'booking_create' %}" style="padding: 10px; background: blue; color: white; text-decoration: none;">+ Создать запись</a>
+
+<table border="1" style="width: 100%; margin-top: 20px;">
+    <tr>
+        <th>Дата</th>
+        <th>Клиент</th>
+        <th>Действия</th>
+    </tr>
+    {% for b in bookings %}
+    <tr>
+        <td>{{ b.booking_date }}</td>
+        <td>{{ b.guest_name }}</td>
+        <td>
+            <a href="{% url 'booking_edit' b.pk %}">✏️</a>
+            <a href="{% url 'booking_delete' b.pk %}" style="color: red;">🗑️</a>
+        </td>
+    </tr>
+    {% endfor %}
+</table>

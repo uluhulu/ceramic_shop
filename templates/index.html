@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Керамическая мастерская</title>
+    <style>
+        body { font-family: sans-serif; margin: 40px; line-height: 1.6; }
+        .card { border: 1px solid #ddd; padding: 15px; border-radius: 8px; display: inline-block; margin-right: 10px; }
+        nav a { margin-right: 15px; text-decoration: none; color: #007bff; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Добро пожаловать в Ceramic Shop! 🏺</h1>
+    <nav>
+        <a href="{% url 'catalog' %}">Каталог</a>
+        <a href="{% url 'category_list' %}">Категории</a>
+        <a href="{% url 'booking_list' %}">Записи (CRUD)</a>
+        <a href="/admin/">Админка</a>
+    </nav>
+    <hr>
+    <h3>Статистика мастерской:</h3>
+    <div class="card">Товаров: {{ total_products }}</div>
+    <div class="card">Категорий: {{ total_categories }}</div>
+    <div class="card">Новых записей: {{ active_bookings }}</div>
+    
+    <p>Текущее время системы: {{ now }}</p>
+</body>
+</html>

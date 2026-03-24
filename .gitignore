@@ -1,0 +1,8 @@
+*.pyc
+__pycache__/
+db.sqlite3
+media/
+debug.log
+.DS_Store
+vinst/
+.env

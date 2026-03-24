@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Каталог керамики</title>
+    <style>
+        .product-card { border: 1px solid #ccc; padding: 15px; margin: 10px; display: inline-block; vertical-align: top; width: 250px; }
+        .new-badge { color: red; font-weight: bold; }
+        img { max-width: 100%; height: auto; display: block; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <section class="search-bar">
+    <form action="{% url 'catalog' %}" method="get">
+        <input type="text" name="q" placeholder="Поиск по названию..." value="{{ query|default:'' }}">
+        <button type="submit">Найти</button>
+        <a href="{% url 'catalog' %}">Сбросить</a>
+    </form>
+</section>
+
+<div class="product-list">
+    {% for product in products %}
+        <p>{{ product.name }} — {{ product.price }} руб.</p>
+    {% empty %}
+        <p>Ничего не найдено по запросу "{{ query }}"</p>
+    {% endfor %}
+</div>
+
+    <h1>Мастерская керамики</h1>
+
+    {% if new_arrivals %}
+        <h2>🔥 Новинки недели</h2>
+        <div>
+            {% for product in new_arrivals %}
+                <div class="product-card">
+                    <span class="new-badge">NEW!</span>
+                    {% if product.image %}
+                        <img src="{{ product.image.url }}" alt="{{ product.name }}">
+                    {% endif %}
+                    <h3>{{ product.name }}</h3>
+                    <p>Цена: {{ product.price }} ₽</p>
+                    <a href="{% url 'product_detail' product.pk %}">Подробнее</a>
+                </div>
+            {% endfor %}
+        </div>
+        <hr>
+    {% endif %}
+
+    <h2>Все товары в наличии</h2>
+    <div>
+        {% for product in products %}
+            <div class="product-card">
+                {% if product.image %}
+                    <img src="{{ product.image.url }}" alt="{{ product.name }}">
+                {% else %}
+                    <div style="height:150px; background:#eee; text-align:center; padding-top:50px;">Нет фото</div>
+                {% endif %}
+                
+                <h3>{{ product.name }}</h3>
+                <p>Категория: {{ product.category.name }}</p>
+                <p><b>Цена: {{ product.price }} ₽</b></p>
+                
+                <a href="{% url 'product_detail' product.pk %}">Перейти к товару</a>
+            </div>
+        {% empty %}
+            <p>К сожалению, сейчас нет товаров в наличии.</p>
+        {% endfor %}
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Управление записью</title>
+    <style>
+        body { font-family: sans-serif; margin: 40px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        input, select { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        .btn { padding: 10px 20px; background: #28a745; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        .btn-cancel { background: #6c757d; text-decoration: none; display: inline-block; }
+    </style>
+</head>
+<body>
+    <h1>{% if object %}Редактирование{% else %}Новая запись{% endif %}</h1>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}  <button type="submit" class="btn">Сохранить</button>
+        <a href="{% url 'booking_list' %}" class="btn btn-cancel" style="color: white; padding: 10px 20px;">Отмена</a>
+    </form>
+</body>
+</html>

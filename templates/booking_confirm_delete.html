@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Удаление записи</title>
+</head>
+<body>
+    <h1>Удалить запись?</h1>
+    <p>Вы уверены, что хотите удалить запись клиента <strong>{{ object.guest_name }}</strong> на {{ object.booking_date }}?</p>
+    
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" style="background: #dc3545; color: white; padding: 10px; border: none; cursor: pointer;">
+            Да, подтверждаю удаление
+        </button>
+        <a href="{% url 'booking_list' %}">Отмена</a>
+    </form>
+</body>
+</html>
