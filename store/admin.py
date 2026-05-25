@@ -99,12 +99,15 @@ def export_to_pdf(modeladmin, request, queryset):
     p.save()
     buffer.seek(0)
     return FileResponse(buffer, as_attachment=True, filename='catalog_report.pdf')
-# 1. Создаем Inline-класс для промежуточной модели
 class GlazeRecipeInline(admin.TabularInline):
     model = ProductGlazeRecipe
-    extra = 1  # Количество пустых строк для добавления новых глазурей сразу
+    extra = 1  
     verbose_name = "Используемая глазурь"
     verbose_name_plural = "Состав глазурей (рецепт)"
+    
+    # Добавляем raw_id_fields для связи с глазурью
+    # Это уберет тяжелый выпадающий список и ускорит загрузку страницы товара
+    raw_id_fields = ('glaze',)
 @admin.register(Workplace)
 class WorkplaceAdmin(admin.ModelAdmin):
     list_display = ('name', 'is_electric', 'load_indicator')
@@ -137,13 +140,11 @@ class BookingInline(admin.TabularInline):
     
 @admin.action(description="Установить скидку 20%% (UPDATE)")
 def apply_20_percent_discount(modeladmin, request, queryset):
-    # ЗАДАНИЕ: update() через F-объект
     updated_count = queryset.update(price=F('price') * 0.8)
     modeladmin.message_user(request, f"Обновлено товаров: {updated_count}", messages.SUCCESS)
 
 @admin.action(description="Удалить выбранные (DELETE)")
 def mass_delete_products(modeladmin, request, queryset):
-    # ЗАДАНИЕ: delete()
     count = queryset.count()
     queryset.delete()
     modeladmin.message_user(request, f"Удалено объектов: {count}", messages.WARNING)
@@ -170,7 +171,8 @@ class ProductAdmin(admin.ModelAdmin):
             return format_html('<span style="color: green;">🆕 Новинка ({} дн.)</span>', days_on_shelf)
         elif days_on_shelf > 30:
             return format_html('<span style="color: red;">⚠️ Залежался ({} дн.)</span>', days_on_shelf)
-        return f"{days_on_shelf} дн."
+        # Для всех остальных (от 8 до 30 дней) тоже добавим иконку и стиль
+        return format_html('<span style="color: #666;">📦 На складе ({} дн.)</span>', days_on_shelf)
 
     @admin.display(description='Цена по акции')
     def price_with_discount(self, obj):
@@ -186,24 +188,40 @@ class ProductAdmin(admin.ModelAdmin):
         return obj.glazes.count()
     
     def changelist_view(self, request, extra_context=None):
+        # 1. Получаем стандартный ответ от Django
         response = super().changelist_view(request, extra_context=extra_context)
-        try:
-            # Получаем текущий отфильтрованный список
-            qs = response.context_data['cl'].queryset
-        except (AttributeError, KeyError):
-            return response
 
-        # Агрегируем среднюю цену (использует SQL AVG)
-        metrics = qs.aggregate(avg_price=Avg('price'))
-        
-        extra_context = extra_context or {}
-        extra_context['avg_price'] = metrics['avg_price']
-        
-        # Передаем обновленный контекст обратно
-        response.context_data.update(extra_context)
+        # Проверяем, что это успешный ответ с данными (TemplateResponse)
+        if hasattr(response, 'context_data'):
+            try:
+                # 'cl' (ChangeList) содержит текущий QuerySet с учетом всех фильтров и поиска
+                qs = response.context_data['cl'].queryset
+                
+                # ИСПОЛЬЗОВАНИЕ:
+                # Агрегируем среднюю цену (SQL AVG)
+                avg_val = qs.aggregate(avg=Avg('price'))['avg'] or 0
+                
+                # Вызываем  метод из ProductManager для подсчета остатков (SQL SUM)
+                total_inventory = qs.get_total_inventory_value()
+
+                # Выводим информацию в виде системного сообщения в админке
+                info_message = (
+                    f"📊 Аналитика текущего списка: "
+                    f"Средняя цена: {avg_val:.2f} ₽ | "
+                    f"Общая стоимость склада: {total_inventory:,.2f} ₽"
+                )
+                self.message_user(request, info_message, level='info')
+
+                # Добавляем данные в контекст (если захочешь править HTML-шаблон)
+                response.context_data.update({
+                    'avg_price': avg_val,
+                    'total_inventory': total_inventory,
+                })
+                
+            except (AttributeError, KeyError):
+                pass
+
         return response
-        return super().changelist_view(request, extra_context=extra_context)
-
 # 3. Умный список глазурей с графиком расхода
 @admin.register(Glaze)
 class GlazeAdmin(admin.ModelAdmin):
@@ -305,7 +323,7 @@ class BookingAdmin(admin.ModelAdmin):
         if obj.status == 'cancelled':
             return format_html('<span style="color: #999;">Отменено</span>')
         if obj.booking_date <= now <= end:
-            return format_html('<b style="color: #3c763d;">● В ПРОЦЕССЕ</b>')
+            return format_html('<b style="color: #3c763d;">{}</b>', '● В ПРОЦЕССЕ')
         return "Ожидается" if now < obj.booking_date else "Завершено"
 
     @admin.display(description='Клиент')
@@ -332,9 +350,35 @@ class BookingAdmin(admin.ModelAdmin):
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
     # Добавляем кастомные колонки: прибыль и статус-бейдж
-    list_display = ('id', 'user', 'formatted_total', 'profitability', 'status_badge', 'urgency_indicator','order_date')
+    list_display = ('id', 'user', 'formatted_total', 'profitability', 'status_badge', 'urgency_indicator','order_date', 'display_products')
     raw_id_fields = ('user',)
     date_hierarchy = 'order_date'
+    readonly_fields = ('order_date', 'updated_at', 'products')    # Тот самый удобный виджет для выбора товаров
+
+
+    @admin.display(description='Товары в заказе')
+    def display_products(self, obj):
+        # Собираем названия всех товаров в одну строку через запятую
+        # Благодаря вашему prefetch_related в get_queryset, это не создаст N+1 запросов!
+        products = obj.products.all()
+        if not products:
+            return "—"
+        
+        # Выводим первые 3 товара, чтобы колонка не была слишком длинной
+        names = [p.name for p in products[:3]]
+        html = ", ".join(names)
+        
+        if products.count() > 3:
+            html += f" (+ еще {products.count() - 3})"
+            
+        return html
+
+    def get_queryset(self, request):
+        # Используем select_related для юзера и prefetch_related для цепочки Товар -> Глазури
+        return super().get_queryset(request).select_related('user').prefetch_related(
+            'products', 
+            'products__glazes'
+        )
     
     # Позволяет фильтровать по дате прямо в списке
     list_filter = ('order_date', 'user')

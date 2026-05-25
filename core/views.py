@@ -1,5 +1,3 @@
-from pyexpat.errors import messages
-
 from django.shortcuts import redirect, render, get_object_or_404
 from django.utils import timezone
 from store.models import Product, Order, Category, Booking
@@ -9,23 +7,28 @@ from django.urls import reverse_lazy
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView
 from store.models import Booking
 from store.forms import BookingForm
+from django.contrib import messages
 
 def index(request):
-    # --- ЗАДАНИЕ: count() ---
-    # Выполняет SQL: SELECT COUNT(*) FROM store_product;
-    # Это гораздо быстрее, чем загружать все объекты и делать len()
+    # 1. НОВИНКИ (order_by): Сортируем по дате добавления (убывание) и берем первые 4
+    # Убедись, что в модели Product есть поле created_at или поменяй на 'id'
+    new_arrivals = Product.objects.order_by('-created_at')[:4]
+
+    # 2. АГРЕГАЦИЯ (annotate + Count): Считаем товары в каждой категории
+    # Это позволит вывести виджет "Категории" со счетчиками
+    categories_stats = Category.objects.annotate(products_count=Count('product'))
+
+    # 3. COUNT: Общее количество товаров для виджета статистики
     total_products = Product.objects.count()
     
-    # --- ЗАДАНИЕ: exists() ---
-    # Выполняет SQL запрос, который прерывается сразу после нахождения ПЕРВОЙ записи.
-    # Идеально для проверки: "А не пуст ли наш магазин?" или "Есть ли новые заказы?"
+    # 4. EXISTS: Проверка наличия новых заказов и товаров со скидкой
     has_new_orders = Order.objects.filter(status='new').exists()
-
-    # Еще пример: есть ли товары со скидкой, чтобы показать баннер
     has_sale = Product.objects.filter(price__lt=1000).exists()
 
-    # Собираем краткую статистику для главной
+    # Собираем всё в context
     context = {
+        'new_arrivals': new_arrivals,       # Для виджета новинок
+        'categories_stats': categories_stats, # Для виджета категорий
         'total_products': total_products,
         'total_categories': Category.objects.count(),
         'active_bookings': Booking.objects.filter(status='new').count(),

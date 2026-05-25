@@ -66,11 +66,12 @@ class ProductManager(models.Manager):
         """Возвращает новинки за последние 7 дней"""
         last_week = timezone.now() - timedelta(days=7)
         return self.filter(created_at__gte=last_week)    
+    
     def get_total_inventory_value(self):
         # aggregate возвращает словарь: {'total': 123456.00}
         # Используем F-выражение, чтобы перемножить цену на остаток в базе
         result = self.aggregate(
-            total=sum(F('price') * F('stock_qty'))
+            total=Sum(F('price') * F('stock_qty'))
         )
         return result['total'] or 0
 
@@ -134,6 +135,10 @@ class ProductGlazeRecipe(models.Model):
     # Дополнительные поля связи
     consumption_grams = models.PositiveIntegerField(verbose_name="Расход на 1 шт (г)")
     layers = models.PositiveSmallIntegerField(default=1, verbose_name="Количество слоев")
+    def __str__(self):
+    # Мы не идем в другие таблицы, а просто берем ID самой записи
+    # Это гарантирует отсутствие ошибок, даже если связи "битые"
+        return f"Рецепт глазури (ID: {self.id})"
 
     class Meta:
         verbose_name = "Рецепт глазуровки"
@@ -291,6 +296,11 @@ class Order(models.Model):
         default='new', 
         verbose_name="Статус заказа"
     )
+    def __str__(self):
+        # Теперь вместо "Order object (4)" будет: "Заказ №4 (Иван)"
+        # Локальное время форматируем для красоты
+        date_str = self.order_date.strftime('%d.%m.%Y') if self.order_date else "Новый"
+        return f"Заказ №{self.id} — {self.user.username} ({date_str})"
 
     class Meta:
         verbose_name = "Заказ"
